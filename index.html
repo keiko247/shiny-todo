@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="タスク管理">
+  <meta name="theme-color" content="#0f0f13">
+  <link rel="manifest" href="manifest.json">
+  <title>タスク管理</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg: #0f0f13;
+      --surface: #16161f;
+      --surface2: #1a1a26;
+      --border: #1e1e2c;
+      --border2: #2a2a3a;
+      --text: #e8e6f0;
+      --text2: #888;
+      --text3: #555;
+      --accent: #5a5af0;
+      --accent2: #a855f7;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Noto Sans JP', sans-serif; }
+    ::-webkit-scrollbar { display: none; }
+
+    /* ===== LAYOUT ===== */
+    #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+    /* ===== HEADER ===== */
+    #header {
+      padding: calc(var(--safe-top) + 12px) 18px 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0;
+    }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .header-title { font-family: 'Space Mono', monospace; font-size: 15px; font-weight: 700; }
+    .header-sub { font-size: 10px; color: var(--text3); margin-top: 1px; }
+    #header-badge { margin-left: auto; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text3); text-align: right; }
+
+    /* ===== TABS (Project) ===== */
+    #proj-scroll {
+      display: flex; gap: 6px; padding: 10px 16px;
+      overflow-x: auto; flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      -webkit-overflow-scrolling: touch;
+    }
+    .proj-chip {
+      display: flex; align-items: center; gap: 5px;
+      padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border2);
+      font-size: 12px; white-space: nowrap; background: transparent; color: var(--text2);
+      cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+      -webkit-appearance: none;
+    }
+    .proj-chip.active { background: var(--surface2); color: var(--text); border-color: var(--accent); }
+    .proj-chip .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .proj-chip .cnt { font-family: 'Space Mono', monospace; font-size: 10px; opacity: 0.6; }
+    #add-proj-btn { padding: 5px 12px; border-radius: 20px; border: 1px dashed var(--border2); background: transparent; color: var(--text3); font-size: 12px; cursor: pointer; flex-shrink: 0; white-space: nowrap; -webkit-appearance: none; font-family: inherit; }
+
+    /* ===== TOOLBAR ===== */
+    #toolbar {
+      display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .filter-group { display: flex; background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; overflow: hidden; }
+    .filter-btn { padding: 5px 11px; font-size: 11px; border: none; background: transparent; color: var(--text3); cursor: pointer; font-family: inherit; transition: all 0.15s; -webkit-appearance: none; }
+    .filter-btn.active { background: var(--surface2); color: var(--text); }
+    #sort-sel { margin-left: auto; background: var(--bg); border: 1px solid var(--border2); color: var(--text2); border-radius: 8px; padding: 5px 8px; font-size: 11px; font-family: inherit; outline: none; -webkit-appearance: none; appearance: none; padding-right: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 6px center; }
+
+    /* ===== TASK LIST ===== */
+    #task-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text3); gap: 10px; }
+    .empty-icon { font-size: 48px; opacity: 0.3; }
+    .empty-text { font-size: 13px; }
+
+    .task-item {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      background: var(--bg); transition: background 0.1s;
+      position: relative;
+    }
+    .task-item:active { background: var(--surface); }
+    .task-check {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid var(--border2); background: transparent;
+      flex-shrink: 0; cursor: pointer; margin-top: 1px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 11px; transition: all 0.15s;
+      -webkit-appearance: none;
+    }
+    .task-check.done { border-color: transparent; }
+    .task-body { flex: 1; min-width: 0; }
+    .task-text { font-size: 14px; line-height: 1.4; word-break: break-word; transition: opacity 0.15s; }
+    .task-text.done { text-decoration: line-through; opacity: 0.4; }
+    .task-meta { display: flex; align-items: center; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+    .task-proj-tag { font-size: 10px; border-radius: 4px; padding: 1px 6px; border: 1px solid; }
+    .task-due { font-size: 10px; border-radius: 4px; padding: 1px 6px; background: var(--surface2); color: var(--text3); border: 1px solid var(--border2); }
+    .task-due.overdue { background: #ff4d4d18; color: #ff6b6b; border-color: #ff4d4d44; }
+    .task-actions { display: flex; gap: 2px; flex-shrink: 0; }
+    .task-act-btn { width: 32px; height: 32px; background: none; border: none; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--text3); transition: background 0.1s; -webkit-appearance: none; }
+    .task-act-btn:active { background: var(--surface2); }
+
+    /* ===== FAB ===== */
+    #fab {
+      position: fixed;
+      right: 20px;
+      bottom: calc(var(--safe-bottom) + 20px);
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; color: #fff; font-size: 26px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(90,90,240,0.5);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.15s, box-shadow 0.15s;
+      -webkit-appearance: none; z-index: 40;
+    }
+    #fab:active { transform: scale(0.93); box-shadow: 0 2px 10px rgba(90,90,240,0.4); }
+
+    /* ===== BOTTOM SHEET ===== */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50; display: flex; align-items: flex-end; }
+    .sheet {
+      width: 100%; background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 0 0 calc(var(--safe-bottom) + 16px);
+      max-height: 90dvh; overflow-y: auto;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .sheet-handle { width: 40px; height: 4px; background: var(--border2); border-radius: 2px; margin: 12px auto 16px; }
+    .sheet-title { font-family: 'Space Mono', monospace; font-size: 13px; color: var(--text2); padding: 0 20px 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    .form-group { padding: 0 20px; margin-bottom: 14px; }
+    .form-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; letter-spacing: 0.05em; }
+    .form-input { width: 100%; background: var(--bg); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 11px 13px; font-size: 15px; font-family: inherit; outline: none; -webkit-appearance: none; }
+    .form-input:focus { border-color: var(--accent); }
+    .form-select { width: 100%; background: var(--bg); border: 1px solid var(--border2); color: var(--text); border-radius: 10px; padding: 11px 13px; font-size: 15px; font-family: inherit; outline: none; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M0 0l6 7 6-7z' fill='%23666'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+    .priority-group { display: flex; gap: 8px; }
+    .priority-btn { flex: 1; padding: 9px 4px; border: 1px solid var(--border2); background: transparent; color: var(--text2); border-radius: 10px; font-size: 13px; cursor: pointer; font-family: inherit; transition: all 0.15s; -webkit-appearance: none; text-align: center; }
+    .priority-btn.active { background: rgba(90,90,240,0.15); border-color: var(--accent); color: var(--text); }
+    .color-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .color-dot-btn { width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; transition: transform 0.1s; -webkit-appearance: none; }
+    .color-dot-btn.active { border-color: #fff; transform: scale(1.15); }
+    .btn-primary { width: calc(100% - 40px); margin: 4px 20px 0; padding: 14px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; color: #fff; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; -webkit-appearance: none; }
+    .btn-primary:active { opacity: 0.85; }
+    .btn-secondary { width: calc(100% - 40px); margin: 8px 20px 0; padding: 13px; background: transparent; border: 1px solid var(--border2); color: var(--text2); border-radius: 12px; font-size: 15px; cursor: pointer; font-family: inherit; -webkit-appearance: none; }
+    .btn-secondary:active { background: var(--surface2); }
+
+    /* ===== INSTALL BANNER ===== */
+    #install-banner { display: none; background: linear-gradient(135deg, rgba(90,90,240,0.15), rgba(168,85,247,0.15)); border-top: 1px solid rgba(90,90,240,0.3); padding: 10px 16px calc(var(--safe-bottom) + 10px); font-size: 12px; color: var(--text2); text-align: center; flex-shrink: 0; }
+    #install-banner.show { display: block; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.2s ease; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="logo">✓</div>
+    <div>
+      <div class="header-title">タスク管理</div>
+      <div class="header-sub">Projects · Tasks · Focus</div>
+    </div>
+    <div id="header-badge">0 残タスク</div>
+  </div>
+
+  <div id="proj-scroll">
+    <button class="proj-chip active" data-pid="all" onclick="setProject('all')">
+      <span>🗂️</span><span>すべて</span><span class="cnt" id="cnt-all">0</span>
+    </button>
+    <!-- project chips injected here -->
+    <button id="add-proj-btn" onclick="openAddProject()">＋ 追加</button>
+  </div>
+
+  <div id="toolbar">
+    <div class="filter-group">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">全て</button>
+      <button class="filter-btn" data-filter="active" onclick="setFilter('active')">進行中</button>
+      <button class="filter-btn" data-filter="done" onclick="setFilter('done')">完了</button>
+    </div>
+    <select id="sort-sel" onchange="setSort(this.value)">
+      <option value="created">作成順</option>
+      <option value="due">期日順</option>
+      <option value="priority">優先度順</option>
+    </select>
+  </div>
+
+  <div id="task-list"></div>
+
+  <button id="fab" onclick="openAddTask()">＋</button>
+
+  <div id="install-banner">
+    📲 Safari の「共有」→「ホーム画面に追加」でアプリとして使えます
+  </div>
+</div>
+
+<!-- Overlays injected by JS -->
+<div id="overlay-root"></div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────────────
+const STORAGE_KEY = "todo-pwa-v2";
+const COLORS = [
+  { id:"rose",   hex:"#f43f5e", light:"#ffe4e6" },
+  { id:"amber",  hex:"#f59e0b", light:"#fef3c7" },
+  { id:"emerald",hex:"#10b981", light:"#d1fae5" },
+  { id:"sky",    hex:"#0ea5e9", light:"#e0f2fe" },
+  { id:"violet", hex:"#8b5cf6", light:"#ede9fe" },
+  { id:"pink",   hex:"#ec4899", light:"#fce7f3" },
+];
+const PRIORITY = { high:{ label:"🔴 高", order:0 }, mid:{ label:"🟡 中", order:1 }, low:{ label:"🟢 低", order:2 } };
+const uid = () => Math.random().toString(36).slice(2,10);
+
+let state = (() => {
+  try { const r = localStorage.getItem(STORAGE_KEY); if (r) return JSON.parse(r); } catch {}
+  const p1=uid(), p2=uid(), p3=uid();
+  return {
+    projects: [
+      { id:p1, name:"仕事",              color:"sky"     },
+      { id:p2, name:"データサイエンス",  color:"violet"  },
+      { id:p3, name:"LostInLeibnitz",    color:"rose"    },
+    ],
+    tasks: []
+  };
+})();
+
+function persist() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+
+// ─── VIEW STATE ───────────────────────────────────────────────────────────────
+let activeProject = "all";
+let activeFilter  = "all";
+let activeSort    = "created";
+
+function getColor(id) { return COLORS.find(c=>c.id===id) || COLORS[3]; }
+const today = () => new Date().toISOString().slice(0,10);
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function render() {
+  renderProjects();
+  renderTasks();
+  renderBadge();
+}
+
+function renderBadge() {
+  const n = state.tasks.filter(t=>!t.done).length;
+  document.getElementById("header-badge").textContent = n + " 残タスク";
+}
+
+function renderProjects() {
+  const scroll = document.getElementById("proj-scroll");
+  const addBtn = document.getElementById("add-proj-btn");
+
+  // remove old chips
+  scroll.querySelectorAll(".proj-chip").forEach(el => el.remove());
+
+  // all chip
+  const allN = state.tasks.filter(t=>!t.done).length;
+  const allChip = mkChip("all","🗂️","すべて",allN,"");
+  scroll.insertBefore(allChip, addBtn);
+
+  state.projects.forEach(p => {
+    const col = getColor(p.color);
+    const n = state.tasks.filter(t=>t.project===p.id&&!t.done).length;
+    const chip = mkChip(p.id, null, p.name, n, col.hex);
+    scroll.insertBefore(chip, addBtn);
+  });
+
+  // update active
+  scroll.querySelectorAll(".proj-chip").forEach(el => {
+    el.classList.toggle("active", el.dataset.pid === activeProject);
+  });
+}
+
+function mkChip(pid, emoji, name, count, dotColor) {
+  const btn = document.createElement("button");
+  btn.className = "proj-chip" + (pid===activeProject?" active":"");
+  btn.dataset.pid = pid;
+  btn.onclick = () => setProject(pid);
+  if (emoji) {
+    const e = document.createElement("span"); e.textContent = emoji; btn.appendChild(e);
+  } else {
+    const d = document.createElement("span");
+    d.className = "dot";
+    d.style.background = dotColor;
+    btn.appendChild(d);
+  }
+  const n = document.createElement("span"); n.textContent = name; btn.appendChild(n);
+  if (count > 0) {
+    const c = document.createElement("span"); c.className = "cnt"; c.textContent = count; btn.appendChild(c);
+  }
+  return btn;
+}
+
+function renderTasks() {
+  const list = document.getElementById("task-list");
+  let tasks = [...state.tasks];
+
+  // filter by project
+  if (activeProject !== "all") tasks = tasks.filter(t=>t.project===activeProject);
+  // filter by status
+  if (activeFilter === "active") tasks = tasks.filter(t=>!t.done);
+  if (activeFilter === "done")   tasks = tasks.filter(t=>t.done);
+  // sort
+  tasks.sort((a,b) => {
+    if (activeSort==="due") {
+      if (!a.due&&!b.due) return 0; if (!a.due) return 1; if (!b.due) return -1;
+      return a.due.localeCompare(b.due);
+    }
+    if (activeSort==="priority") return (PRIORITY[a.priority]?.order??1)-(PRIORITY[b.priority]?.order??1);
+    return b.createdAt - a.createdAt;
+  });
+
+  if (tasks.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">✦</div><div class="empty-text">タスクはありません</div></div>`;
+    return;
+  }
+
+  list.innerHTML = "";
+  tasks.forEach(task => {
+    const proj = state.projects.find(p=>p.id===task.project);
+    const col  = getColor(proj?.color||"sky");
+    const overdue = task.due && task.due < today() && !task.done;
+
+    const item = document.createElement("div");
+    item.className = "task-item fade-in";
+    item.style.opacity = task.done ? "0.5" : "1";
+
+    item.innerHTML = `
+      <button class="task-check${task.done?" done":""}" style="${task.done?`background:${col.hex};border-color:${col.hex}`:""}" onclick="toggleDone('${task.id}')">
+        ${task.done?"✓":""}
+      </button>
+      <div class="task-body">
+        <div class="task-text${task.done?" done":""}">${escHtml(task.text)}</div>
+        <div class="task-meta">
+          ${proj?`<span class="task-proj-tag" style="background:${col.hex}22;color:${col.hex};border-color:${col.hex}44">${escHtml(proj.name)}</span>`:""}
+          <span>${PRIORITY[task.priority]?.label.split(" ")[0]||"🟡"}</span>
+          ${task.due?`<span class="task-due${overdue?" overdue":""}">📅 ${task.due}</span>`:""}
+        </div>
+      </div>
+      <div class="task-actions">
+        <button class="task-act-btn" onclick="openEditTask('${task.id}')">✏️</button>
+        <button class="task-act-btn" onclick="deleteTask('${task.id}')">🗑️</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function escHtml(s) { return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+// ─── ACTIONS ──────────────────────────────────────────────────────────────────
+function setProject(pid) { activeProject = pid; render(); }
+function setFilter(f) {
+  activeFilter = f;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter===f));
+  render();
+}
+function setSort(s) { activeSort = s; renderTasks(); }
+
+function toggleDone(id) {
+  state.tasks = state.tasks.map(t => t.id===id ? {...t, done:!t.done} : t);
+  persist(); render();
+}
+function deleteTask(id) {
+  if (!confirm("このタスクを削除しますか？")) return;
+  state.tasks = state.tasks.filter(t=>t.id!==id);
+  persist(); render();
+}
+
+// ─── MODALS ───────────────────────────────────────────────────────────────────
+function closeOverlay() { document.getElementById("overlay-root").innerHTML=""; }
+
+function openAddTask() { openTaskSheet(null); }
+function openEditTask(id) { openTaskSheet(state.tasks.find(t=>t.id===id)); }
+
+function openTaskSheet(task) {
+  const isEdit = !!task;
+  const form = {
+    text:     task?.text     || "",
+    project:  task?.project  || (activeProject==="all" ? state.projects[0]?.id||"" : activeProject),
+    priority: task?.priority || "mid",
+    due:      task?.due      || "",
+  };
+
+  const root = document.getElementById("overlay-root");
+  root.innerHTML = `
+    <div class="overlay" id="task-overlay" onclick="handleOverlayClick(event)">
+      <div class="sheet" id="task-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-title">${isEdit?"タスクを編集":"タスクを追加"}</div>
+
+        <div class="form-group">
+          <div class="form-label">タスク名</div>
+          <input class="form-input" id="f-text" type="text" placeholder="何をしますか？" value="${escHtml(form.text)}" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">プロジェクト</div>
+          <select class="form-select" id="f-proj">
+            ${state.projects.map(p=>`<option value="${p.id}"${p.id===form.project?" selected":""}>${escHtml(p.name)}</option>`).join("")}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">優先度</div>
+          <div class="priority-group">
+            ${["high","mid","low"].map(k=>`
+              <button class="priority-btn${form.priority===k?" active":""}" onclick="setPriority('${k}')">${PRIORITY[k].label}</button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">期日（任意）</div>
+          <input class="form-input" id="f-due" type="date" value="${form.due}">
+        </div>
+
+        <button class="btn-primary" onclick="saveTask('${task?.id||""}')">
+          ${isEdit?"更新する":"追加する"}
+        </button>
+        <button class="btn-secondary" onclick="closeOverlay()">キャンセル</button>
+      </div>
+    </div>
+  `;
+
+  // focus
+  setTimeout(() => { const el = document.getElementById("f-text"); if(el) el.focus(); }, 100);
+}
+
+function setPriority(k) {
+  document.querySelectorAll(".priority-btn").forEach(b => {
+    b.classList.toggle("active", b.textContent.trim().startsWith(PRIORITY[k].label.split(" ")[0]));
+  });
+  // store temporarily in DOM
+  document.getElementById("task-overlay").dataset.priority = k;
+}
+
+function saveTask(editId) {
+  const text = document.getElementById("f-text").value.trim();
+  if (!text) { document.getElementById("f-text").focus(); return; }
+  const proj = document.getElementById("f-proj").value;
+  const due  = document.getElementById("f-due").value;
+  // priority: check active button
+  let priority = "mid";
+  document.querySelectorAll(".priority-btn").forEach(b => { if(b.classList.contains("active")) {
+    if(b.textContent.includes("🔴")) priority="high";
+    else if(b.textContent.includes("🟢")) priority="low";
+    else priority="mid";
+  }});
+
+  if (editId) {
+    state.tasks = state.tasks.map(t => t.id===editId ? {...t, text, project:proj, priority, due} : t);
+  } else {
+    state.tasks.push({ id:uid(), text, project:proj, priority, due, done:false, createdAt:Date.now() });
+  }
+  persist(); closeOverlay(); render();
+}
+
+// ─── ADD PROJECT ──────────────────────────────────────────────────────────────
+let _newProjColor = "sky";
+
+function openAddProject() {
+  _newProjColor = "sky";
+  const root = document.getElementById("overlay-root");
+  root.innerHTML = `
+    <div class="overlay" id="proj-overlay" onclick="handleOverlayClick(event)">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-title">プロジェクトを追加</div>
+
+        <div class="form-group">
+          <div class="form-label">プロジェクト名</div>
+          <input class="form-input" id="p-name" type="text" placeholder="例：個人 / 勉強 / 副業" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">カラー</div>
+          <div class="color-group" id="color-group">
+            ${COLORS.map(c=>`
+              <button class="color-dot-btn${c.id===_newProjColor?" active":""}" style="background:${c.hex}" onclick="setProjColor('${c.id}')"></button>
+            `).join("")}
+          </div>
+        </div>
+
+        <button class="btn-primary" onclick="saveProject()">追加する</button>
+        <button class="btn-secondary" onclick="closeOverlay()">キャンセル</button>
+      </div>
+    </div>
+  `;
+  setTimeout(() => { const el = document.getElementById("p-name"); if(el) el.focus(); }, 100);
+}
+
+function setProjColor(id) {
+  _newProjColor = id;
+  document.querySelectorAll(".color-dot-btn").forEach((b,i) => b.classList.toggle("active", COLORS[i].id===id));
+}
+
+function saveProject() {
+  const name = document.getElementById("p-name").value.trim();
+  if (!name) { document.getElementById("p-name").focus(); return; }
+  state.projects.push({ id:uid(), name, color:_newProjColor });
+  persist(); closeOverlay(); render();
+}
+
+// ─── OVERLAY CLICK ────────────────────────────────────────────────────────────
+function handleOverlayClick(e) { if (e.target === e.currentTarget) closeOverlay(); }
+
+// ─── KEYBOARD ─────────────────────────────────────────────────────────────────
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && document.getElementById("f-text") === document.activeElement) {
+    saveTask(document.getElementById("task-overlay")?.dataset?.editid || "");
+  }
+  if (e.key === "Escape") closeOverlay();
+});
+
+// ─── PWA ──────────────────────────────────────────────────────────────────────
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+// Show install banner on iOS if not standalone
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+if (isIOS && !isStandalone) {
+  document.getElementById("install-banner").classList.add("show");
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
